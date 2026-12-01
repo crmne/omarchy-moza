@@ -1,53 +1,50 @@
 # Screenshot provenance
 
-`preview.png` is a composition of the real Home and Rev lights panels. The
-individual captures are in `screenshots/`. All use production QML controls,
-Omarchy's Ristretto palette, JetBrainsMono Nerd Font, and 10 px corner rounding.
-The marketplace card shows only a wide strip from the middle and the websites
-crop to 16:9, so the panels are shown at 1.1x the capture and run off the
-edges, with the RPM readout, rev lights and pedal inputs at mid-height.
+`preview.png` shows the MOZA icon in a stand-in for the Omarchy bar on a
+made-up desktop, with the real panel open on the Rev lights page beneath it.
+The marketplace card shows only a band from the middle, about 2.7 times as
+wide as it is tall, so the bar, the RPM readout and the rev lights sit in that
+band, below a title. The single pages in `screenshots/` are the same panel's
+card on each page, plus the first-run setup page.
 
-The capture host uses Boxflat's existing demo model to build the settings
-pages. Fixtures supply 6,420 RPM against a 6,800 RPM redline, eight illuminated
-LEDs, −18° steering, throttle/brake/clutch inputs at 72%/26%/8%, and a
-connected vibration module playing the brake's ABS and engine effects. These are
-illustrative input values, not measurements from a driving session. The
-optional E-Stop row and handbrake group are hidden in the sample configuration.
+All images use the production `MozaPanel.qml`, `MozaService.qml` and
+`controls/`, loaded the way Omarchy's shell loads plugins, with Omarchy's own
+`Commons` and `Ui` (including the real `KeyboardPanel` surface). The settings
+pages come from Boxflat's existing demo model, built in a throwaway HOME.
+Fixtures supply 6,420 RPM against a 6,800 RPM redline, eight illuminated LEDs,
+−18° steering, throttle/brake/clutch inputs at 72%/26%/8%, and a connected
+vibration module playing the brake's ABS and engine effects. These are
+illustrative values, not measurements from a driving session. The optional
+E-Stop row and handbrake group are hidden in the sample configuration.
 
-Production `MozaPanel.qml`, `MozaService.qml` and `controls/` are copied into a
-temporary host. The copied service's backend process is disabled, and fixtures
-are passed through its real `ingest` method. The host has its own HOME and
-runtime directory. It never opens hardware or telemetry ports, applies device
-settings, or replaces the user's shell or theme.
+The copied service's backend Process is switched off and fixtures pass through
+its real `ingest` method, so the render never opens a serial port, a HID
+device, Steam or a telemetry socket, and never applies device settings. The
+harness also checks that simulated disconnection hides the icon and closes the
+panel while the service stays ready, and that reconnection shows it again.
 
-Only Omarchy's layer-shell window plumbing is adapted to an offscreen floating
-window; its actual panel surface is preserved. A 2× device scale produces
-sharp text. The host also checks that simulated disconnection hides the icon,
-closes the popup and leaves the service ready, and reconnection restores it.
+Each run uses Omarchy's stock Matte Black theme, generated with Omarchy's own
+templates into a throwaway HOME, so the images never show the theme in use;
+fonts come from the user's `~/.config`. Quickshell is scaled to draw at exactly
+2x device pixels and the windows are grabbed directly, so nothing is
+resampled. The render fails on QML script errors and on a software renderer.
 
-On an Omarchy machine with the documented Python dependencies and Quickshell:
+It needs a running Wayland session (Hyprland), since the desktop is a
+layer-shell surface: it is on screen for a few seconds and takes neither the
+keyboard nor the pointer. On an Omarchy machine with the documented Python
+dependencies, Quickshell and Pillow:
 
 ```sh
-gpu-lock /usr/bin/python3 -B tools/capture/capture.py
+/usr/bin/python3 -B tools/capture/capture.py            # everything
+/usr/bin/python3 -B tools/capture/capture.py --only hero
 ```
 
-`gpu-lock` is the maintainer's machine-wide GPU mutex; use an equivalent
-exclusive GPU lock on other capture machines. The script explicitly requests
-OpenGL and refuses a software-rendered capture. The checked captures used an
-NVIDIA GeForce RTX 3090. Local renderer details are in the ignored
-`screenshots/capture.log`.
-
-The background comes from Omarchy's Ristretto
-`themes/ristretto/backgrounds/0-launch.png`, used under
-[Omarchy's MIT license](Omarchy-LICENSE).
-The theme files and background are read from the installed Omarchy package;
-they are not vendored. The preview composition adds a dark overlay and soft
-shadows. No UI elements are painted over the captured controls.
-
-`first-run.png` shows the real first-run panel with simulated missing dependencies.
-The capture also verifies that setup remains reachable without a connected wheel.
+The background is Matte Black's `themes/matte-black/backgrounds/0-ship-at-sea.jpg`,
+read from the installed Omarchy package and used under
+[Omarchy's MIT license](Omarchy-LICENSE); it is not vendored. The composition
+blurs and darkens it behind the title. No UI elements are painted over the
+captured controls.
 
 `pedals.png` shows the Throttle tab with live input, calibration and range
 controls together, with a simulated 0–100% range and linear response curve.
-`rev-lights.png` includes the separate shift-flash threshold
-and rate. These release screenshots use the same isolated demo model.
+`rev-lights.png` includes the separate shift-flash threshold and rate.

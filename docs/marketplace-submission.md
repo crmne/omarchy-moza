@@ -51,8 +51,8 @@ no runtime source fetching or submodule initialization is needed.
 
 GPL-3.0-only, retaining Boxflat's source/history and attribution. MIT notices
 are included for moza-rev and the OmaStats card component. Preview assets show
-the real QML controls with explicitly documented simulated RPM/pedal values,
-over Omarchy's MIT-licensed Ristretto wallpaper. Reproducible capture tools and
+the real bar icon and QML controls with explicitly documented simulated
+RPM/pedal values, over Omarchy's MIT-licensed Matte Black wallpaper. Reproducible capture tools and
 provenance are in tools/capture/ and docs/Screenshots.md.
 
 R12/CS V2P settings reads and the physical LED sweep have been checked. Other

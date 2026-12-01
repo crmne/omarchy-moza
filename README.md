@@ -5,10 +5,10 @@ It combines [Boxflat](https://github.com/Lawstorant/boxflat)'s Python settings
 with fast Rust rev lights powered by [moza-rev](https://github.com/francisdb/moza-rev).
 The themed interface follows [OmaStats](https://github.com/crmne/omastats).
 
-![MOZA rev lights and pedal inputs in Omarchy](preview.png)
+![The MOZA icon in the Omarchy bar with its panel open on Rev lights, showing a simulated 6,420 RPM with eight of ten lights lit](preview.png)
 
-The preview combines real plugin panels over Omarchy's Ristretto wallpaper,
-in the same style as [hyprmoncfg](https://github.com/crmne/omarchy-hyprmoncfg).
+The preview shows the real bar icon and panel on a made-up desktop, in
+Omarchy's Matte Black theme.
 Screenshots use simulated RPM and input values in an isolated capture host.
 They do not represent a live game or additional hardware testing.
 
