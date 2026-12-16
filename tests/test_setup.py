@@ -1,3 +1,4 @@
+import builtins
 import importlib.util
 import io
 import json
@@ -64,13 +65,26 @@ class SetupTests(unittest.TestCase):
                 state = setup.probe()
                 self.assertTrue(state["rules"])
                 with patch.object(setup, "probe", return_value=dict(state, binary=False)), \
-                        patch.object(setup.subprocess, "run") as run:
+                        patch.object(setup.subprocess, "run") as run, patch.object(builtins, "input", return_value="yes"):
                     setup.install()
-                self.assertIn(["sudo", "install", "-m", "0644", str(setup.ROOT / "udev/99-boxflat.rules"),
-                               "/etc/udev/rules.d/99-boxflat.rules"], [c.args[0] for c in run.call_args_list])
+                self.assertIn(["sudo", "install", "--backup=numbered", "-m", "0644", str(setup.ROOT / "udev/99-boxflat.rules"),
+                               str(dirs[0] / setup.BOXFLAT_RULES)], [c.args[0] for c in run.call_args_list])
                 # An administrator's own rule without MODE="0666" is left alone.
                 (dirs[0] / "99-boxflat.rules").write_text('SUBSYSTEM=="tty", ATTRS{idVendor}=="346e", GROUP="uucp", MODE="0660"\n')
                 self.assertFalse(setup.probe()["rules"])
+
+    def test_custom_rule_requires_separate_opt_in(self):
+        with tempfile.TemporaryDirectory() as folder:
+            active = Path(folder) / setup.BOXFLAT_RULES
+            active.write_text('MODE="0666"\n# custom rule\n')
+            state = dict(binary=False, packages=[], rules=True)
+            with patch.object(setup, "RULE_DIRS", [Path(folder)]), patch.object(setup, "probe", return_value=state), \
+                    patch.object(setup.subprocess, "run") as run, patch.object(builtins, "input", return_value=""), \
+                    patch("sys.stdout", new_callable=io.StringIO) as stdout:
+                with self.assertRaises(SystemExit):
+                    setup.install()
+                self.assertIn(str(active), stdout.getvalue())
+                self.assertFalse(any("install" in c.args[0] for c in run.call_args_list))
 
     def test_failed_package_install_does_not_modify_rules(self):
         state = dict(packages=["python-yaml"], rules=True, binary=False)

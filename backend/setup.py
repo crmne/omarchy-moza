@@ -71,10 +71,22 @@ def install():
         # Never replace an administrator's own rules. Re-check after the sudo prompt.
         subprocess.run(["sudo", "cp", "--update=none", "--preserve=mode",
                         str(ROOT / "udev" / RULES), "/etc/udev/rules.d/" + RULES], check=True)
-        if world_writable(boxflat_rules()):
-            # A file in /etc also overrides a package's rule of the same name.
-            subprocess.run(["sudo", "install", "-m", "0644", str(ROOT / "udev" / BOXFLAT_RULES),
-                            "/etc/udev/rules.d/" + BOXFLAT_RULES], check=True)
+        active = boxflat_rules()
+        if world_writable(active):
+            target = RULE_DIRS[0] / BOXFLAT_RULES
+            print(f"{active} allows access by every user. Installing {target} will disable "
+                  "ALL rules in that file, including custom rules. An existing file at "
+                  f"{target} will be kept as a numbered backup.", flush=True)
+            try:
+                answer = input("Install this override? [y/N] ")
+            except EOFError:
+                answer = ""
+            if answer.strip().lower() not in ("y", "yes"):
+                raise SystemExit(f"Kept {active}. Review its permissions before retrying setup.")
+            if boxflat_rules() != active:
+                raise SystemExit("Device rules changed during setup. Please try again.")
+            subprocess.run(["sudo", "install", "--backup=numbered", "-m", "0644",
+                            str(ROOT / "udev" / BOXFLAT_RULES), str(target)], check=True)
         subprocess.run(["sudo", "udevadm", "control", "--reload-rules"], check=True)
         print("Reconnect your MOZA wheelbase and peripherals to apply device access.", flush=True)
     print("Setup complete. The plugin will start automatically.", flush=True)

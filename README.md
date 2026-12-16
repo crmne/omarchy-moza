@@ -72,8 +72,9 @@ starts automatically afterward. Reconnect your devices if rules were installed.
 The rules in `udev/` give the user at the seat access to MOZA serial devices
 (`TAG+="uaccess"`); other local accounts get none. Boxflat's own
 `99-boxflat.rules` made those devices writable by every user (`MODE="0666"`),
-so setup replaces a rule of that name that does this, including one an earlier
-version of this plugin installed. Other existing rules are preserved. You can
+so setup asks separately before overriding that entire file. Enter declines.
+If you agree, an existing file in /etc gets a numbered backup. Review custom
+rules before accepting, since the override disables them too. You can
 retry interrupted setup from the panel.
 
 The required Arch packages are `python-gobject`, `gtk4`, `libadwaita`,
