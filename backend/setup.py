@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """Standard-library-only first-run setup and launcher."""
+import hashlib
 import importlib
 import json
 import os
@@ -18,6 +19,44 @@ RULES = "70-omarchy-moza.rules"
 BOXFLAT_RULES = "99-boxflat.rules"
 MODE = re.compile(r'\bMODE\s*:?=\s*"?([0-7]+)')
 
+# The rules setup installs. They are part of this program rather than files
+# beside it: once it runs, nothing that can write to the plugin folder changes
+# what root installs, however long the password prompt stays open.
+SEAT_RULES = """\
+# MOZA (Gudsen) serial devices and uinput, for the user at the seat only.
+# systemd's 73-seat-late.rules applies uaccess, so this file sorts before it.
+# Nothing here changes the device mode: other local users get no access.
+SUBSYSTEM=="tty", KERNEL=="ttyACM*", ATTRS{idVendor}=="346e", TAG+="uaccess"
+
+# Virtual joysticks for Boxflat's generic devices.
+SUBSYSTEM=="misc", KERNEL=="uinput", OPTIONS+="static_node=uinput", TAG+="uaccess"
+"""
+BOXFLAT_OVERRIDE = """\
+# Installed by the Omarchy MOZA plugin in place of Boxflat's rule of this
+# name, which made every MOZA serial device writable by every local user
+# (MODE="0666"). 70-omarchy-moza.rules grants access to the user at the seat.
+"""
+
+# Root runs this, handed over the same way, after the password prompt. It checks
+# the rule file again and replaces it at once: the entry at that path, the file
+# it leads to if it is a link, and the contents must be the ones read_rule saw.
+# install moves whatever is at the target to a numbered backup, a link as a link.
+CHANGED = 3
+OVERRIDE = """\
+import hashlib, json, os, sys
+active, target, seen = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
+try:
+    entry = os.lstat(active)
+    with open(os.open(active, os.O_RDONLY | os.O_NONBLOCK), "rb") as file:
+        found = [[s.st_dev, s.st_ino, s.st_ctime_ns] for s in (entry, os.fstat(file.fileno()))]
+        same = found == seen[:2] and hashlib.sha256(file.read()).hexdigest() == seen[2]
+except OSError:
+    same = False
+if not same or (active != target and os.path.lexists(target)):
+    sys.exit(3)
+os.execv("/usr/bin/install", ["install", "--backup=numbered", "-T", "-m", "0644", "/dev/stdin", target])
+"""
+
 
 def boxflat_rules():
     """The Boxflat rule file udev uses, if any."""
@@ -28,14 +67,32 @@ def boxflat_rules():
     return None
 
 
+def read_rule(path):
+    """A rule file's contents, and what OVERRIDE needs to recognise it again."""
+    entry = os.lstat(path)
+    with open(os.open(path, os.O_RDONLY | os.O_NONBLOCK), "rb") as file:
+        found = [[s.st_dev, s.st_ino, s.st_ctime_ns] for s in (entry, os.fstat(file.fileno()))]
+        data = file.read()
+    return data.decode(errors="backslashreplace"), found + [hashlib.sha256(data).hexdigest()]
+
+
+def every_user_can_write(text):
+    """Whether rules set a device mode that every local user can write."""
+    return any(int(mode, 8) & 0o002 for line in text.splitlines() if not line.lstrip().startswith("#")
+               for mode in MODE.findall(line))
+
+
 def world_writable(path):
     """Whether a rule file sets a device mode that every local user can write."""
     try:
-        lines = path.read_text(errors="replace").splitlines() if path else []
+        return bool(path) and every_user_can_write(read_rule(path)[0])
     except OSError:
         return False
-    return any(int(mode, 8) & 0o002 for line in lines if not line.lstrip().startswith("#")
-               for mode in MODE.findall(line))
+
+
+def printable(text):
+    """Text for the terminal, with control characters spelled out."""
+    return "".join(c if c.isprintable() or c in "\n\t" else c.encode("unicode_escape").decode() for c in text)
 
 
 def probe():
@@ -60,6 +117,33 @@ def probe():
     return {"packages": missing, "rules": rules, "binary": not binary.is_file()}
 
 
+def override_boxflat():
+    """Override a Boxflat rule that lets every user in, if the user agrees."""
+    active, target = boxflat_rules(), RULE_DIRS[0] / BOXFLAT_RULES
+    try:
+        text, seen = read_rule(active) if active else ("", None)
+    except OSError:
+        return
+    if not every_user_can_write(text):
+        return
+    name = f"{active} (a link to {os.path.realpath(active)})" if active.is_symlink() else str(active)
+    print(f"{printable(name)} contains:\n\n{printable(text.rstrip())}\n\n"
+          f"It allows access by every user. Installing {target} will disable "
+          "ALL rules in that file, including custom rules. An existing file at "
+          f"{target} will be kept as a numbered backup.", flush=True)
+    try:
+        answer = input("Install this override? [y/N] ")
+    except EOFError:
+        answer = ""
+    if answer.strip().lower() not in ("y", "yes"):
+        raise SystemExit(f"Kept {active}. Review its permissions before retrying setup.")
+    result = subprocess.run(["sudo", "/usr/bin/python3", "-I", "-c", OVERRIDE, str(active), str(target),
+                             json.dumps(seen)], input=BOXFLAT_OVERRIDE.encode())
+    if result.returncode == CHANGED:
+        raise SystemExit("Device rules changed during setup, so nothing was overridden. Please try again.")
+    result.check_returncode()
+
+
 def install():
     state = probe()
     if state["binary"]:
@@ -68,25 +152,10 @@ def install():
     if state["packages"]:
         subprocess.run(["omarchy", "pkg", "add", *state["packages"]], check=True)
     if state["rules"]:
-        # Never replace an administrator's own rules. Re-check after the sudo prompt.
-        subprocess.run(["sudo", "cp", "--update=none", "--preserve=mode",
-                        str(ROOT / "udev" / RULES), "/etc/udev/rules.d/" + RULES], check=True)
-        active = boxflat_rules()
-        if world_writable(active):
-            target = RULE_DIRS[0] / BOXFLAT_RULES
-            print(f"{active} allows access by every user. Installing {target} will disable "
-                  "ALL rules in that file, including custom rules. An existing file at "
-                  f"{target} will be kept as a numbered backup.", flush=True)
-            try:
-                answer = input("Install this override? [y/N] ")
-            except EOFError:
-                answer = ""
-            if answer.strip().lower() not in ("y", "yes"):
-                raise SystemExit(f"Kept {active}. Review its permissions before retrying setup.")
-            if boxflat_rules() != active:
-                raise SystemExit("Device rules changed during setup. Please try again.")
-            subprocess.run(["sudo", "install", "--backup=numbered", "-m", "0644",
-                            str(ROOT / "udev" / BOXFLAT_RULES), str(target)], check=True)
+        # --update=none leaves an administrator's own file of that name alone.
+        subprocess.run(["sudo", "cp", "--update=none", "--no-preserve=mode", "/dev/stdin",
+                        str(RULE_DIRS[0] / RULES)], input=SEAT_RULES.encode(), check=True)
+        override_boxflat()
         subprocess.run(["sudo", "udevadm", "control", "--reload-rules"], check=True)
         print("Reconnect your MOZA wheelbase and peripherals to apply device access.", flush=True)
     print("Setup complete. The plugin will start automatically.", flush=True)

@@ -69,10 +69,11 @@ On a fresh installation, open the steering-wheel icon and choose **Open setup
 terminal**. It installs only the missing Boxflat dependencies and device-access
 rules through an Omarchy terminal, which may ask for your password. The plugin
 starts automatically afterward. Reconnect your devices if rules were installed.
-The rules in `udev/` give the user at the seat access to MOZA serial devices
-(`TAG+="uaccess"`); other local accounts get none. Boxflat's own
-`99-boxflat.rules` made those devices writable by every user (`MODE="0666"`),
-so setup asks separately before overriding that entire file. Enter declines.
+The rules it installs are in `backend/setup.py` and give the user at the seat
+access to MOZA serial devices (`TAG+="uaccess"`); other local accounts get none.
+Boxflat's own `99-boxflat.rules` made those devices writable by every user
+(`MODE="0666"`), so setup shows that file and asks separately before overriding
+all of it. Enter declines, and setup stops if the file changed after you saw it.
 If you agree, an existing file in /etc gets a numbered backup. Review custom
 rules before accepting, since the override disables them too. You can
 retry interrupted setup from the panel.
