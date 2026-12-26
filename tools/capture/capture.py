@@ -144,7 +144,7 @@ def plugin_copy(cfg):
     """The production QML with the service's backend Process switched off."""
     plugin = cfg / "plugin"
     plugin.mkdir()
-    for name in ["MozaPanel.qml", "MozaService.qml"]:
+    for name in ["MozaPanel.qml", "MozaService.qml", "Bridge.js"]:
         shutil.copy(ROOT / name, plugin / name)
     shutil.copytree(ROOT / "controls", plugin / "controls")
     service = plugin / "MozaService.qml"

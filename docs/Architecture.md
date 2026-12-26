@@ -4,7 +4,8 @@ MozaService.qml starts a standard-library-only setup launcher, which checks
 dependencies before replacing itself with one Python bridge per shell.
 Missing dependencies appear in a native setup panel; installation runs only
 after a button click in a visible Omarchy terminal. Every monitor's MozaPanel.qml
-shares it. The bridge constructs Boxflat's original panel objects without
+shares it, through the shell's service lookup or, on a replacement bar that has
+none, through Bridge.js. The Python bridge constructs Boxflat's original panel objects without
 presenting GTK windows. backend/model.py exports the actual controls, ranges,
 options and availability, invoking the original callbacks for edits. Separate
 layout and state maps avoid rebuilding controls during live updates.

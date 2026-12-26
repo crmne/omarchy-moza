@@ -5,11 +5,17 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "controls" as UI
+import "Bridge.js" as Bridge
 
 Panel {
   id: root
   moduleName: "crmne.moza"
-  readonly property var service: bar && bar.shell ? bar.shell.serviceFor(moduleName) : null
+  // Null on a replacement bar, whose shell has no service lookup: Bridge.js
+  // hands over the running service there.
+  readonly property var directService: bar && bar.shell && typeof bar.shell.serviceFor === "function"
+    ? bar.shell.serviceFor(moduleName) : null
+  property var bridgedService: null
+  readonly property var service: directService || bridgedService
   property int pageIndex: 0
   readonly property string current: service ? service.current : "Rev lights"
   readonly property var page: service && service.pages.length ? service.pages[Math.min(pageIndex, service.pages.length - 1)] : ({groups: []})
@@ -25,6 +31,16 @@ Panel {
   Component.onDestruction: { if (service) service.instances = service.instances.filter(item => item !== root) }
   onOpenedChanged: if (service) service.selectPage(current, opened)
   onCurrentChanged: { pageIndex = 0; if (scroll.contentItem) scroll.contentItem.contentY = 0 }
+
+  // The library announces nothing when the service comes, goes or reloads.
+  Timer {
+    interval: 1000; repeat: true; triggeredOnStart: true
+    running: !!root.bar && !root.directService
+    onTriggered: {
+      var published = Bridge.current()
+      if (root.bridgedService !== published) root.bridgedService = published
+    }
+  }
 
   BarIconButton {
     id: icon

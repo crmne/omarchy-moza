@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Bridge.js" as Bridge
 
 Item {
   id: root
@@ -112,7 +113,9 @@ Item {
     }
   }
   Process { id: installer }
+  Component.onCompleted: Bridge.publish(root)
   Component.onDestruction: {
+    Bridge.clear(root)
     destroying = true
     if (backend.running) { send({op: "quit"}); backend.running = false }
   }
